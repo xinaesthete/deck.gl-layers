@@ -5,7 +5,7 @@ import DeckGL, { Layer, PickingInfo } from "deck.gl";
 import { GeoArrowTripsLayer } from "@geoarrow/deck.gl-layers";
 import * as arrow from "apache-arrow";
 
-const GEOARROW_POINT_DATA = "http://localhost:8080/trips.feather";
+const GEOARROW_TRIPS_DATA = "http://localhost:8080/trips.feather";
 
 const INITIAL_VIEW_STATE = {
   longitude: -74,
@@ -53,7 +53,7 @@ function Root() {
   useEffect(() => {
     // declare the data fetching function
     const fetchData = async () => {
-      const data = await fetch(GEOARROW_POINT_DATA);
+      const data = await fetch(GEOARROW_TRIPS_DATA);
       const buffer = await data.arrayBuffer();
       const table = arrow.tableFromIPC(buffer);
       setTable(table);
@@ -66,26 +66,36 @@ function Root() {
 
   const layers: Layer[] = [];
 
-  table &&
-    layers.push(
-      new GeoArrowTripsLayer({
-        id: "geoarrow-linestring",
-        data: table,
-        getColor: [255, 0, 0],
-        getPath: table.getChild("geometry")!,
-        getTimestamps: table.getChild("timestamps")!,
-        widthMinPixels: 2,
-        pickable: true,
-        trailLength,
-        currentTime: time,
-      }),
-    );
+  // GeoArrowTripsLayer expects a RecordBatch and LineString / List<Float> Data accessors.
+  if (table && table.batches.length > 0) {
+    const batch = table.batches[0];
+    if (batch !== undefined) {
+      const pathData = batch.getChild("geometry")?.data[0];
+      const timestampsData = batch.getChild("timestamps")?.data[0];
+      if (pathData !== undefined && timestampsData !== undefined) {
+        layers.push(
+          new GeoArrowTripsLayer({
+            id: "geoarrow-trips",
+            data: batch,
+            getColor: [255, 0, 0],
+            getPath: pathData,
+            getTimestamps: timestampsData,
+            widthMinPixels: 2,
+            pickable: true,
+            trailLength,
+            currentTime: time,
+          }),
+        );
+      }
+    }
+  }
 
   return (
     <DeckGL
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       layers={layers}
+      //@ts-expect-error ContextProvider props
       ContextProvider={MapContext.Provider}
       onClick={onClick}
       glOptions={{

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { StaticMap, MapContext, NavigationControl } from "react-map-gl";
-import DeckGL, { Layer } from "deck.gl";
+import DeckGL, { Layer, PickingInfo } from "deck.gl";
 import { GeoArrowScatterplotLayer } from "@geoarrow/deck.gl-layers";
 import * as arrow from "apache-arrow";
 
@@ -53,27 +53,34 @@ function Root() {
 
   const layers: Layer[] = [];
 
-  table &&
-    layers.push(
-      new GeoArrowScatterplotLayer({
-        id: "geoarrow-points",
-        data: table,
-        getPosition: table.getChild("geometry")!,
-        getFillColor: [255, 0, 0],
-        // getFillColor: table.getChild("colors")!,
-        // getLineColor: table.getChild("colors")!,
-        radiusMinPixels: 4,
-        getPointRadius: 10,
-        pointRadiusMinPixels: 0.8,
-      }),
-    );
+  // GeoArrowScatterplotLayer expects a RecordBatch and Point/MultiPoint arrow.Data.
+  if (table && table.batches.length > 0) {
+    const batch = table.batches[0];
+    if (batch !== undefined) {
+      const positionData = batch.getChild("geometry")?.data[0];
+      if (positionData !== undefined) {
+        layers.push(
+          new GeoArrowScatterplotLayer({
+            id: "geoarrow-points",
+            data: batch,
+            getPosition: positionData,
+            getFillColor: [255, 0, 0],
+            radiusMinPixels: 4,
+            getPointRadius: 10,
+            pointRadiusMinPixels: 0.8,
+          }),
+        );
+      }
+    }
+  }
 
   return (
     <DeckGL
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       layers={layers}
-      // @ts-expect-error
+      onClick={onClick}
+      //@ts-expect-error ContextProvider props
       ContextProvider={MapContext.Provider}
     >
       <StaticMap mapStyle={MAP_STYLE} />

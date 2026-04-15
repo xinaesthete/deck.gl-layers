@@ -51,16 +51,24 @@ function Root() {
 
   let batchIndex = 0;
   for (const batch of table?.batches ?? []) {
+    const colorsData = batch.getChild("colors")?.data[0];
+    if (colorsData === undefined) {
+      batchIndex += 1;
+      continue;
+    }
     layers.push(
       new GeoArrowScatterplotLayer({
         id: `geoarrow-points-${batchIndex}`,
         data: batch,
         // Pre-computed colors in the original table
-        getFillColor: batch.getChild("colors")!.data[0],
+        getFillColor: colorsData,
         opacity: 0.1,
         getRadius: ({ index, data }) => {
           const recordBatch = data.data;
-          const row = recordBatch.get(index)!;
+          const row = recordBatch.get(index);
+          if (!row) {
+            return 0;
+          }
           return row["avg_d_kbps"] / 50;
         },
         radiusMinPixels: 0.1,
@@ -75,6 +83,7 @@ function Root() {
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       layers={layers}
+      //@ts-expect-error ContextProvider props
       ContextProvider={MapContext.Provider}
       onClick={onClick}
     >

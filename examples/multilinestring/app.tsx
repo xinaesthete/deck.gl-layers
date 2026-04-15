@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { StaticMap, MapContext, NavigationControl } from "react-map-gl";
-import DeckGL, { Layer } from "deck.gl";
+import DeckGL, { Layer, PickingInfo } from "deck.gl";
 import { GeoArrowPathLayer } from "@geoarrow/deck.gl-layers";
 import * as arrow from "apache-arrow";
 
@@ -25,7 +25,7 @@ const NAV_CONTROL_STYLE = {
 };
 
 // https://colorbrewer2.org/#type=sequential&scheme=PuBuGn&n=9
-const COLORS_LOOKUP = {
+const COLORS_LOOKUP: Record<string, number[]> = {
   "3": [255, 247, 251],
   "4": [236, 226, 240],
   "5": [208, 209, 230],
@@ -41,12 +41,10 @@ function Root() {
   const [table, setTable] = useState<arrow.Table | null>(null);
 
   useEffect(() => {
-    // declare the data fetching function
     const fetchData = async () => {
       const data = await fetch(GEOARROW_MULTILINESTRING_DATA);
       const buffer = await data.arrayBuffer();
       const table = arrow.tableFromIPC(buffer);
-      console.log(table);
       setTable(table);
     };
 
@@ -57,27 +55,37 @@ function Root() {
 
   const layers: Layer[] = [];
 
-  table &&
-    layers.push(
-      new GeoArrowPathLayer({
-        id: "geoarrow-path",
-        data: table,
-        getColor: ({ index, data }) => {
-          const recordBatch = data.data;
-          const row = recordBatch.get(index)!;
-          return COLORS_LOOKUP[row["scalerank"]];
-        },
-        widthMinPixels: 0.8,
-        pickable: true,
-      }),
-    );
+  if (table && table.batches.length > 0) {
+    for (let i = 0; i < table.batches.length; i++) {
+      const batch = table.batches[i];
+      if (batch === undefined) continue;
+      layers.push(
+        new GeoArrowPathLayer({
+          id: `geoarrow-path-${i}`,
+          data: batch,
+          //@ts-expect-error getColor type
+          getColor: ({ index, data }) => {
+            const recordBatch = data.data as arrow.RecordBatch;
+            const row = recordBatch.get(index);
+            if (!row) {
+              return [128, 128, 128];
+            }
+            const key = String(row["scalerank"]);
+            return COLORS_LOOKUP[key] ?? [128, 128, 128];
+          },
+          widthMinPixels: 0.8,
+          pickable: true,
+        }),
+      );
+    }
+  }
 
   return (
     <DeckGL
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       layers={layers}
-      // @ts-expect-error
+      //@ts-expect-error ContextProvider props type
       ContextProvider={MapContext.Provider}
     >
       <StaticMap mapStyle={MAP_STYLE} />

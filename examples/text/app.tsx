@@ -5,7 +5,7 @@ import DeckGL, { Layer, PickingInfo } from "deck.gl";
 import { _GeoArrowTextLayer } from "@geoarrow/deck.gl-layers";
 import * as arrow from "apache-arrow";
 
-const GEOARROW_POLYGON_DATA = "http://localhost:8080/text.arrow";
+const GEOARROW_TEXT_DATA = "http://localhost:8080/text.arrow";
 
 const INITIAL_VIEW_STATE = {
   latitude: 40.63403641639511,
@@ -33,9 +33,8 @@ function Root() {
   const [table, setTable] = useState<arrow.Table | null>(null);
 
   useEffect(() => {
-    // declare the data fetching function
     const fetchData = async () => {
-      const data = await fetch(GEOARROW_POLYGON_DATA);
+      const data = await fetch(GEOARROW_TEXT_DATA);
       const buffer = await data.arrayBuffer();
       const table = arrow.tableFromIPC(buffer);
       setTable(table);
@@ -48,24 +47,33 @@ function Root() {
 
   const layers: Layer[] = [];
 
-  table &&
-    layers.push(
-      new _GeoArrowTextLayer({
-        id: "geoarrow-polygons",
-        data: table,
-        getColor: [0, 100, 60, 160],
-        getText: table.getChild("name")!,
-        character_set: "auto",
-        pickable: true,
-        autoHighlight: true,
-      }),
-    );
+  // _GeoArrowTextLayer expects a RecordBatch and Utf8 arrow.Data for getText.
+  if (table && table.batches.length > 0) {
+    const batch = table.batches[0];
+    if (batch) {
+      const nameData = batch.getChild("name")?.data[0];
+      if (nameData) {
+        layers.push(
+          new _GeoArrowTextLayer({
+            id: "geoarrow-text",
+            data: batch,
+            getColor: [0, 100, 60, 160],
+            getText: nameData,
+            character_set: "auto",
+            pickable: true,
+            autoHighlight: true,
+          }),
+        );
+      }
+    }
+  }
 
   return (
     <DeckGL
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       layers={layers}
+      //@ts-expect-error ContextProvider props
       ContextProvider={MapContext.Provider}
       onClick={onClick}
     >

@@ -52,17 +52,23 @@ function Root() {
   // GeoArrowSolidPolygonLayer expects a RecordBatch and arrow.Data columns (not
   // Table / Vector). Same pattern as examples/point/app.tsx.
   if (table && table.batches.length > 0) {
-    const batch = table.batches[0]!;
-    layers.push(
-      new GeoArrowSolidPolygonLayer({
-        id: "geoarrow-polygons",
-        data: batch,
-        getPolygon: batch.getChild("geometry")!.data[0]!,
-        getFillColor: batch.getChild("pop_colors")!.data[0]!,
-        pickable: true,
-        autoHighlight: true,
-      }),
-    );
+    const batch = table.batches[0];
+    if (batch) {
+      const geometryData = batch.getChild("geometry")?.data[0];
+      const popColorsData = batch.getChild("pop_colors")?.data[0];
+      if (geometryData !== undefined && popColorsData !== undefined) {
+        layers.push(
+          new GeoArrowSolidPolygonLayer({
+            id: "geoarrow-polygons",
+            data: batch,
+            getPolygon: geometryData,
+            getFillColor: popColorsData,
+            pickable: true,
+            autoHighlight: true,
+          }),
+        );
+      }
+    }
   }
 
   return (
@@ -70,6 +76,7 @@ function Root() {
       initialViewState={INITIAL_VIEW_STATE}
       controller={true}
       layers={layers}
+      //@ts-expect-error ContextProvider props
       ContextProvider={MapContext.Provider}
       onClick={onClick}
     >

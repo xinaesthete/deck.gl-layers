@@ -1,10 +1,12 @@
 ## Example: Use `@geoarrow/deck.gl-layers` with GeoArrow MultiPolygon data
 
-## Data for example:
+## Data for example
 
-Download [Admin 0 - Countries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/) data.
+Requires Python 3.10+.
 
-```
+Download [Admin 0 - Countries](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/) (or use the CDN mirror):
+
+```bash
 wget https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip
 poetry install
 poetry run python generate_data.py
