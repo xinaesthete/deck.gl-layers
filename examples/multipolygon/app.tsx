@@ -49,17 +49,21 @@ function Root() {
 
   const layers: Layer[] = [];
 
-  table &&
+  // GeoArrowSolidPolygonLayer expects a RecordBatch and arrow.Data columns (not
+  // Table / Vector). Same pattern as examples/point/app.tsx.
+  if (table && table.batches.length > 0) {
+    const batch = table.batches[0]!;
     layers.push(
       new GeoArrowSolidPolygonLayer({
         id: "geoarrow-polygons",
-        data: table,
-        getPolygon: table.getChild("geometry")!,
-        getFillColor: table.getChild("pop_colors")!,
+        data: batch,
+        getPolygon: batch.getChild("geometry")!.data[0]!,
+        getFillColor: batch.getChild("pop_colors")!.data[0]!,
         pickable: true,
         autoHighlight: true,
       }),
     );
+  }
 
   return (
     <DeckGL

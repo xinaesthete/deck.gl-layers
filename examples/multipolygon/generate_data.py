@@ -20,9 +20,12 @@ def main():
     for col in gdf.select_dtypes(np.floating).columns:
         gdf[col] = pd.to_numeric(gdf[col], downcast="float")
 
-    table = geopandas_to_geoarrow(gdf)
+    table = pa.table(geopandas_to_geoarrow(gdf))
 
-    log_pop_est = np.where(gdf["POP_EST"] == 0, 0, np.log10(gdf["POP_EST"]))
+    pop = gdf["POP_EST"].to_numpy(dtype=float)
+    log_pop_est = np.zeros_like(pop)
+    nonzero = pop > 0
+    log_pop_est[nonzero] = np.log10(pop[nonzero])
 
     min_pop = np.min(log_pop_est)
     max_pop = np.max(log_pop_est)
